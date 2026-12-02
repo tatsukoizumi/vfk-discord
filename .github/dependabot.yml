@@ -1,0 +1,27 @@
+version: 2
+updates:
+  # requirements.txt は uv export の生成物なので、uv.lock 側だけを更新対象にする。
+  # uv の PR を取り込むときは uv export で requirements.txt を作り直すこと。
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      uv-minor-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      uv-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
