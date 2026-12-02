@@ -119,7 +119,7 @@ uvicorn==0.52.4
     #   uvicorn-worker
 uvicorn-worker==0.4.0
     # via functions-framework
-watchdog==6.0.0
+watchdog==7.1.1
     # via functions-framework
 werkzeug==3.1.9
     # via
