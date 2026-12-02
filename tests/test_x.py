@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from typing import Self
 
 import pytest
 import requests
@@ -7,6 +8,8 @@ import requests
 from vfk_discord import x
 
 FIXTURES = Path(__file__).parent / "fixtures"
+LOW_MP4 = "https://video.twimg.com/amplify_video/2001/vid/avc1/640x360/low.mp4"
+HIGH_MP4 = "https://video.twimg.com/amplify_video/2001/vid/avc1/1280x720/high.mp4"
 
 
 def _load(name: str) -> object:
@@ -67,6 +70,15 @@ def test_parse_page() -> None:
                     type="video",
                     url=None,
                     preview_image_url="https://pbs.twimg.com/amplify_video_thumb/2001/img/preview.jpg",
+                    variants=(
+                        x.Variant(
+                            url="https://video.twimg.com/amplify_video/2001/pl/playlist.m3u8",
+                            content_type="application/x-mpegURL",
+                            bit_rate=None,
+                        ),
+                        x.Variant(url=LOW_MP4, content_type="video/mp4", bit_rate=632000),
+                        x.Variant(url=HIGH_MP4, content_type="video/mp4", bit_rate=2176000),
+                    ),
                 ),
             ),
         ),
@@ -128,3 +140,115 @@ def test_fetch_latest_post_id(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_fetch_latest_post_id_without_posts(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(requests, "get", FakeGet("x_posts_empty.json"))
     assert x.fetch_latest_post_id("token", "123") is None
+
+
+class FakeVideoServer:
+    """requests.head / requests.get の代わり。URL ごとに Content-Length と本体を返す。"""
+
+    def __init__(
+        self,
+        *,
+        lengths: dict[str, str | None],
+        bodies: dict[str, bytes] | None = None,
+        failing: frozenset[str] = frozenset(),
+    ) -> None:
+        self._lengths = lengths
+        self._bodies = bodies or {}
+        self._failing = failing
+        self.downloaded: list[str] = []
+
+    def head(self, url: str, **_: object) -> "FakeVideoResponse":
+        if url in self._failing:
+            raise requests.ConnectionError(url)
+        length = self._lengths[url]
+        return FakeVideoResponse({} if length is None else {"Content-Length": length}, b"")
+
+    def get(self, url: str, **_: object) -> "FakeVideoResponse":
+        self.downloaded.append(url)
+        return FakeVideoResponse({}, self._bodies[url])
+
+
+class FakeVideoResponse:
+    def __init__(self, headers: dict[str, str], body: bytes) -> None:
+        self.headers = headers
+        self._body = body
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        pass
+
+    def raise_for_status(self) -> None:
+        pass
+
+    def iter_content(self, chunk_size: int) -> list[bytes]:
+        return [self._body[i : i + chunk_size] for i in range(0, len(self._body), chunk_size)]
+
+
+VIDEO = x.Media(
+    type="video",
+    url=None,
+    preview_image_url=None,
+    variants=(
+        x.Variant(
+            url="https://video.twimg.com/pl.m3u8",
+            content_type="application/x-mpegURL",
+            bit_rate=None,
+        ),
+        x.Variant(url=LOW_MP4, content_type="video/mp4", bit_rate=632000),
+        x.Variant(url=HIGH_MP4, content_type="video/mp4", bit_rate=2176000),
+    ),
+)
+
+
+def _serve(monkeypatch: pytest.MonkeyPatch, server: FakeVideoServer) -> FakeVideoServer:
+    monkeypatch.setattr(requests, "head", server.head)
+    monkeypatch.setattr(requests, "get", server.get)
+    return server
+
+
+def test_download_video_picks_highest_bit_rate_within_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _serve(
+        monkeypatch,
+        FakeVideoServer(lengths={HIGH_MP4: "8", LOW_MP4: "4"}, bodies={HIGH_MP4: b"high-mp4"}),
+    )
+    assert x.download_video(VIDEO, max_bytes=10) == b"high-mp4"
+    assert server.downloaded == [HIGH_MP4]
+
+
+def test_download_video_falls_back_to_smaller_variant(monkeypatch: pytest.MonkeyPatch) -> None:
+    server = _serve(
+        monkeypatch,
+        FakeVideoServer(lengths={HIGH_MP4: "20", LOW_MP4: "4"}, bodies={LOW_MP4: b"low!"}),
+    )
+    assert x.download_video(VIDEO, max_bytes=10) == b"low!"
+    assert server.downloaded == [LOW_MP4]
+
+
+def test_download_video_skips_failed_or_unknown_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    server = _serve(
+        monkeypatch,
+        FakeVideoServer(lengths={LOW_MP4: None}, failing=frozenset({HIGH_MP4})),
+    )
+    assert x.download_video(VIDEO, max_bytes=10) is None
+    assert server.downloaded == []
+
+
+def test_download_video_stops_when_body_exceeds_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Content-Length が実際より小さく返っても、上限を超えた時点で打ち切る
+    _serve(
+        monkeypatch,
+        FakeVideoServer(
+            lengths={HIGH_MP4: "4", LOW_MP4: "4"},
+            bodies={HIGH_MP4: b"x" * 11, LOW_MP4: b"y" * 11},
+        ),
+    )
+    assert x.download_video(VIDEO, max_bytes=10) is None
+
+
+def test_download_video_without_mp4() -> None:
+    gif = x.Media(type="animated_gif", url=None, preview_image_url=None)
+    assert x.download_video(gif, max_bytes=10) is None
