@@ -1,3 +1,7 @@
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+
 import requests
 
 API_BASE = "https://discord.com/api/v10"
@@ -8,6 +12,13 @@ _TIMEOUT = 30
 _CHANNEL_TYPE_PUBLIC_THREAD = 11
 # 3 日間投稿がなければ自動アーカイブ
 _AUTO_ARCHIVE_MINUTES = 4320
+
+
+@dataclass(frozen=True)
+class Attachment:
+    filename: str
+    data: bytes
+    content_type: str
 
 
 def _bot_headers(bot_token: str) -> dict[str, str]:
@@ -37,8 +48,28 @@ def send_webhook_embed(
     )
 
 
-def send_webhook_embeds(webhook_url: str, embeds: list[dict[str, object]]) -> None:
-    response = requests.post(webhook_url, json={"embeds": embeds}, timeout=_TIMEOUT)
+def send_webhook_embeds(
+    webhook_url: str,
+    embeds: list[dict[str, object]],
+    attachments: Sequence[Attachment] = (),
+) -> None:
+    if not attachments:
+        response = requests.post(webhook_url, json={"embeds": embeds}, timeout=_TIMEOUT)
+        response.raise_for_status()
+        return
+
+    payload = {
+        "embeds": embeds,
+        "attachments": [{"id": i, "filename": a.filename} for i, a in enumerate(attachments)],
+    }
+    response = requests.post(
+        webhook_url,
+        data={"payload_json": json.dumps(payload)},
+        files={
+            f"files[{i}]": (a.filename, a.data, a.content_type) for i, a in enumerate(attachments)
+        },
+        timeout=_TIMEOUT,
+    )
     response.raise_for_status()
 
 

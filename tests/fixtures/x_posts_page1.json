@@ -30,7 +30,11 @@
     "media": [
       {"media_key": "3_1001", "type": "photo", "url": "https://pbs.twimg.com/media/photo1.jpg"},
       {"media_key": "3_1002", "type": "photo", "url": "https://pbs.twimg.com/media/photo2.jpg"},
-      {"media_key": "7_2001", "type": "video", "preview_image_url": "https://pbs.twimg.com/amplify_video_thumb/2001/img/preview.jpg"}
+      {"media_key": "7_2001", "type": "video", "preview_image_url": "https://pbs.twimg.com/amplify_video_thumb/2001/img/preview.jpg", "variants": [
+        {"content_type": "application/x-mpegURL", "url": "https://video.twimg.com/amplify_video/2001/pl/playlist.m3u8"},
+        {"bit_rate": 632000, "content_type": "video/mp4", "url": "https://video.twimg.com/amplify_video/2001/vid/avc1/640x360/low.mp4"},
+        {"bit_rate": 2176000, "content_type": "video/mp4", "url": "https://video.twimg.com/amplify_video/2001/vid/avc1/1280x720/high.mp4"}
+      ]}
     ]
   },
   "meta": {

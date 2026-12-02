@@ -154,11 +154,10 @@ gcloud scheduler jobs create pubsub match-thread-schedule \
 
 ### X 投稿通知（新関数）
 
-X API は従量課金で、他アカウントの投稿は1件 $0.005。同じ投稿は UTC の同じ日のうちなら再課金されない。
-課金は返った投稿数に比例するので、ポーリング間隔を縮めても費用はほぼ増えない。1日20投稿なら月 $3 前後になる。
-画像を出すために `expansions=attachments.media_keys` でメディアも取得している。
-[料金表](https://docs.x.com/x-api/getting-started/pricing)に Media の項目は無いが、「返ったリソースごとに課金」とも書かれていて、メディアが別に数えられるかは明記されていない。
-仮にメディアも Post と同額だとすると、1投稿に画像2枚が平均なら月 $9 前後になる。運用開始後に Developer Console の利用量で確かめる。
+X API は従量課金で、課金はレスポンスで返ったリソースの数だけかかる。他アカウントの投稿（Post read）は1件 $0.005、
+`expansions=attachments.media_keys` で取る画像・動画（Media）も別に1件 $0.005 かかる。
+新着0件のリクエストは課金されないので、ポーリング間隔を縮めても費用は変わらない（Developer Console で、2231回のリクエストに対して課金は返った Post 57件・Media 56件だけだった）。
+同じリソースは UTC の同じ日のうちなら再課金されない。運用実績は1日7投稿前後で、月 $2 程度になる。
 投稿者のユーザー情報は展開しない（User read は $0.01/件 かかるため、名前とアイコンは固定値を使う）。
 
 1. [X Developer Console](https://console.x.com) でアプリを作り、クレジットを購入する。
@@ -203,13 +202,15 @@ X API は従量課金で、他アカウントの投稿は1件 $0.005。同じ投
        --trigger-topic=vfk-x-posts \
        --source=. \
        --max-instances=1 \
+       --memory=512Mi \
+       --timeout=300s \
        --set-env-vars="X_USER_ID=..." \
        --set-secrets="X_BEARER_TOKEN=X_BEARER_TOKEN:latest,DISCORD_WEBHOOK_URL_X=DISCORD_WEBHOOK_URL_X:latest"
 
    gcloud scheduler jobs create pubsub x-posts-schedule \
        --project=vfk-discord \
        --location=asia-northeast1 \
-       --schedule="*/5 * * * *" \
+       --schedule="* * * * *" \
        --time-zone="Asia/Tokyo" \
        --topic=vfk-x-posts \
        --message-body="{}"
@@ -222,11 +223,14 @@ Discord への表示:
 
 - 1投稿は1メッセージになる。embed には本文、投稿日時、投稿へのリンク（投稿者名がリンクになる）を入れる。本文の t.co は展開先の URL に置き換え、添付メディアを指す t.co は消す
 - 画像は最大4枚。同じ `url` を持つ embed を並べると、Discord が1つのギャラリーにまとめて表示する
-- 動画と GIF は再生できないので、プレビュー画像をサムネイルにし、本文の末尾に投稿へのリンクを付ける
+- 動画と GIF は、embed に動画を入れられない（webhook では `video` を設定できない）ので mp4 をファイルとして添付する。
+  20 MiB（Discord の既定の添付上限）以下の variant のうち bit_rate が最大のものを選ぶ。
+  収まる variant が無い・取得に失敗した・Discord に拒否されたときは、プレビュー画像を写真と同じギャラリーに大きく出し、本文の末尾に投稿へのリンクを付ける。
+  添付は1投稿につき最初の動画1本だけで、2本目以降はプレビューとリンクになる
 - 引用投稿は、引用した側の本文とリンクだけを出す。引用元の内容は展開しない（引用元を取得すると Post read が増えるため）。引用元が本文中の URL として含まれていれば、そのリンクとして残る
 - 280字を超える長文投稿は、API の `text` に入っている範囲だけを出す。続きは投稿へのリンクから読む
 
-ポーリング間隔は Scheduler の設定だけで変えられる:
+ポーリング間隔は Scheduler の設定だけで変えられる（今は1分おき）。1回の実行は通常2秒以内に終わるので実行は重ならない:
 
 ```sh
 gcloud scheduler jobs update pubsub x-posts-schedule \

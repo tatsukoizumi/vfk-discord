@@ -1,7 +1,10 @@
 import html
+import logging
 from dataclasses import dataclass
 
 import requests
+
+logger = logging.getLogger(__name__)
 
 API_BASE = "https://api.x.com/2"
 _TIMEOUT = 30
@@ -11,8 +14,15 @@ _EXCLUDE = "replies,retweets"
 _POST_FIELDS = {
     "tweet.fields": "created_at,entities,attachments",
     "expansions": "attachments.media_keys",
-    "media.fields": "type,url,preview_image_url",
+    "media.fields": "type,url,preview_image_url,variants",
 }
+
+
+@dataclass(frozen=True)
+class Variant:
+    url: str
+    content_type: str
+    bit_rate: int | None  # HLS（application/x-mpegURL）には無い
 
 
 @dataclass(frozen=True)
@@ -20,6 +30,7 @@ class Media:
     type: str  # photo / video / animated_gif
     url: str | None  # photo のみ
     preview_image_url: str | None  # video / animated_gif のみ
+    variants: tuple[Variant, ...] = ()  # video / animated_gif のみ
 
 
 @dataclass(frozen=True)
@@ -50,6 +61,24 @@ def _optional_str(value: object) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def _optional_int(value: object) -> int | None:
+    return value if isinstance(value, int) else None
+
+
+def _parse_variants(raw: object) -> tuple[Variant, ...]:
+    variants = []
+    for raw_variant in _list(raw):
+        variant = _dict(raw_variant)
+        variants.append(
+            Variant(
+                url=str(variant.get("url", "")),
+                content_type=str(variant.get("content_type", "")),
+                bit_rate=_optional_int(variant.get("bit_rate")),
+            )
+        )
+    return tuple(variants)
+
+
 def _display_text(post: dict[str, object]) -> str:
     """t.co を展開し、添付メディアを指す t.co は消す（画像は embed に出すため）。"""
     text = str(post.get("text", ""))
@@ -78,6 +107,7 @@ def parse_page(body: object) -> tuple[list[Post], str | None]:
             type=str(media.get("type", "")),
             url=_optional_str(media.get("url")),
             preview_image_url=_optional_str(media.get("preview_image_url")),
+            variants=_parse_variants(media.get("variants", [])),
         )
 
     posts: list[Post] = []
@@ -128,3 +158,43 @@ def fetch_posts_since(bearer_token: str, user_id: str, since_id: str) -> list[Po
         params = {**params, "pagination_token": next_token}
     posts.reverse()
     return posts
+
+
+def _content_length(url: str) -> int | None:
+    response = requests.head(url, allow_redirects=True, timeout=_TIMEOUT)
+    response.raise_for_status()
+    length = response.headers.get("Content-Length")
+    return int(length) if length is not None and length.isdigit() else None
+
+
+def _download(url: str, max_bytes: int) -> bytes | None:
+    """HEAD の Content-Length が実際と違っても上限を超えて読み込まないよう、流しながら数える。"""
+    with requests.get(url, stream=True, timeout=_TIMEOUT) as response:
+        response.raise_for_status()
+        data = bytearray()
+        for chunk in response.iter_content(chunk_size=1024 * 1024):
+            data.extend(chunk)
+            if len(data) > max_bytes:
+                return None
+    return bytes(data)
+
+
+def download_video(media: Media, max_bytes: int) -> bytes | None:
+    """max_bytes 以下の mp4 のうち bit_rate が最大のものを取得する。収まるものが無ければ None。"""
+    mp4s = sorted(
+        (v for v in media.variants if v.content_type == "video/mp4"),
+        key=lambda v: v.bit_rate or 0,
+        reverse=True,
+    )
+    for variant in mp4s:
+        try:
+            size = _content_length(variant.url)
+            if size is None or size > max_bytes:
+                continue
+            data = _download(variant.url, max_bytes)
+        except requests.RequestException:
+            logger.warning("failed to fetch video variant %s", variant.url, exc_info=True)
+            continue
+        if data is not None:
+            return data
+    return None

@@ -27,6 +27,8 @@ jobs:
           - function: notify-x-posts
             entry_point: notify_x_posts
             trigger_topic: vfk-x-posts
+            # 動画（最大 20 MiB）をメモリに読み込んで Discord に添付するため
+            extra_flags: --memory=512Mi --timeout=300s
     steps:
       - uses: actions/checkout@v4
 
@@ -48,4 +50,5 @@ jobs:
             --entry-point="${{ matrix.entry_point }}" \
             --trigger-topic="${{ matrix.trigger_topic }}" \
             --source=. \
-            --quiet
+            --quiet \
+            ${{ matrix.extra_flags }}
