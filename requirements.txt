@@ -17,7 +17,7 @@ click==8.5.0
     #   flask
     #   functions-framework
     #   uvicorn
-cloudevents==1.12.0
+cloudevents==2.2.0
     # via
     #   functions-framework
     #   vfk-discord
