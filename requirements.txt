@@ -6,7 +6,7 @@ beautifulsoup4==4.15.0
     # via vfk-discord
 blinker==1.9.0
     # via flask
-certifi==2026.10.19
+certifi==2026.11.20
     # via requests
 cffi==2.1.1 ; platform_python_implementation != 'PyPy'
     # via cryptography
@@ -87,7 +87,7 @@ protobuf==7.36.1
     #   googleapis-common-protos
     #   grpcio-status
     #   proto-plus
-pyasn1==0.6.4
+pyasn1==0.6.5
     # via pyasn1-modules
 pyasn1-modules==0.4.2
     # via google-auth
@@ -101,7 +101,7 @@ requests==2.34.2
     #   vfk-discord
 six==1.17.0
     # via python-dateutil
-soupsieve==4.0
+soupsieve==4.1.4
     # via beautifulsoup4
 starlette==1.6.0
     # via functions-framework
