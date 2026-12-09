@@ -47,7 +47,6 @@ def test_parse_page() -> None:
             id="1993000000000000004",
             text="【試合情報】11/29（日）ホームゲーム開催！チケット&イベント情報はこちら "
             "https://www.ventforet.jp/news/match/20261124_01",
-            created_at="2026-11-24T03:00:00.000Z",
             media=(
                 x.Media(
                     type="photo",
@@ -64,7 +63,6 @@ def test_parse_page() -> None:
         x.Post(
             id="1993000000000000003",
             text="本日の練習の様子です",
-            created_at="2026-11-24T01:00:00.000Z",
             media=(
                 x.Media(
                     type="video",
@@ -92,7 +90,6 @@ def test_parse_page_without_entities_or_media() -> None:
         x.Post(
             id="1993000000000000002",
             text="チケット販売中です",
-            created_at="2026-11-23T12:00:00.000Z",
             media=(),
         )
     ]

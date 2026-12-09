@@ -48,8 +48,6 @@ def build_embeds(post: x.Post, *, video_attached: bool = False) -> list[dict[str
     }
     if description:
         embed["description"] = description[:_DESCRIPTION_MAX]
-    if post.created_at:
-        embed["timestamp"] = post.created_at
     if images:
         embed["image"] = {"url": images[0]}
     gallery: list[dict[str, object]] = [{"url": url, "image": {"url": i}} for i in images[1:]]

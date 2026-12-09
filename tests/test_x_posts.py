@@ -36,7 +36,7 @@ def _video(media_type: str = "video") -> x.Media:
 
 
 def _post(post_id: str = "101", text: str = "本文", media: tuple[x.Media, ...] = ()) -> x.Post:
-    return x.Post(id=post_id, text=text, created_at="2026-11-24T03:00:00.000Z", media=media)
+    return x.Post(id=post_id, text=text, media=media)
 
 
 class TestBuildEmbeds:
@@ -50,7 +50,6 @@ class TestBuildEmbeds:
                 },
                 "url": POST_URL,
                 "description": "本文",
-                "timestamp": "2026-11-24T03:00:00.000Z",
             }
         ]
 

@@ -12,7 +12,7 @@ _MAX_RESULTS = 100
 # 引用ポストは本人の投稿として返るので除外されない
 _EXCLUDE = "replies,retweets"
 _POST_FIELDS = {
-    "tweet.fields": "created_at,entities,attachments",
+    "tweet.fields": "entities,attachments",
     "expansions": "attachments.media_keys",
     "media.fields": "type,url,preview_image_url,variants",
 }
@@ -37,7 +37,6 @@ class Media:
 class Post:
     id: str
     text: str
-    created_at: str
     media: tuple[Media, ...]
 
 
@@ -119,7 +118,6 @@ def parse_page(body: object) -> tuple[list[Post], str | None]:
             Post(
                 id=str(post["id"]),
                 text=_display_text(post),
-                created_at=str(post.get("created_at", "")),
                 media=tuple(media_by_key[k] for k in keys if k in media_by_key),
             )
         )
