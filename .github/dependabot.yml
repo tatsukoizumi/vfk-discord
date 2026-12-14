@@ -2,14 +2,28 @@ version: 2
 updates:
   # requirements.txt は uv export の生成物なので、uv.lock 側だけを更新対象にする。
   # uv の PR を取り込むときは uv export で requirements.txt を作り直すこと。
+  #
+  # 依存はリストの先頭から最初に一致したグループに入る。major を先に置き、
+  # minor-patch は update-types で絞らず残りをすべて拾う。types-requests の
+  # 2.33.0.20260712 → 2.33.0.20261030 のような 4 桁目だけの更新は
+  # major / minor / patch のどれにも判定されず、update-types で絞ると単独 PR になるため。
   - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 2
+    ignore:
+      # functions-framework が cloudevents<=1.12.0 を要求しており、2.x に上げると
+      # functions-framework 1.x・Flask 1.x への巻き戻しで解決されてしまう。
+      - dependency-name: cloudevents
+        update-types: ["version-update:semver-major"]
     groups:
+      uv-major:
+        applies-to: version-updates
+        update-types: [major]
       uv-minor-patch:
         applies-to: version-updates
-        update-types: [minor, patch]
+        patterns: ["*"]
       uv-security:
         applies-to: security-updates
         patterns: ["*"]
@@ -18,10 +32,14 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 2
     groups:
+      actions-major:
+        applies-to: version-updates
+        update-types: [major]
       actions-minor-patch:
         applies-to: version-updates
-        update-types: [minor, patch]
+        patterns: ["*"]
       actions-security:
         applies-to: security-updates
         patterns: ["*"]
