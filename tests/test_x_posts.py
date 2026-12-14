@@ -36,7 +36,7 @@ def _video(media_type: str = "video") -> x.Media:
 
 
 def _post(post_id: str = "101", text: str = "本文", media: tuple[x.Media, ...] = ()) -> x.Post:
-    return x.Post(id=post_id, text=text, created_at="2026-11-24T03:00:00.000Z", media=media)
+    return x.Post(id=post_id, text=text, media=media)
 
 
 class TestBuildEmbeds:
@@ -50,7 +50,6 @@ class TestBuildEmbeds:
                 },
                 "url": POST_URL,
                 "description": "本文",
-                "timestamp": "2026-11-24T03:00:00.000Z",
             }
         ]
 
@@ -125,14 +124,15 @@ class FakeWebhook:
         attachments: Sequence[discord.Attachment] = (),
     ) -> None:
         assert webhook_url == WEBHOOK_URL
-        url = str(embeds[0]["url"])
+        url = str(embeds[0].get("url", "")) if embeds else ""
         if self._fail_on is not None and url.endswith(self._fail_on):
             raise RuntimeError("webhook failed")
         if attachments and self._attachment_status is not None:
             response = requests.Response()
             response.status_code = self._attachment_status
             raise requests.HTTPError(response=response)
-        self.sent.append(url.rsplit("/", 1)[-1])
+        if url:
+            self.sent.append(url.rsplit("/", 1)[-1])
         self.messages.append((embeds, list(attachments)))
 
 
@@ -194,16 +194,19 @@ def test_failed_send_keeps_last_sent_id(monkeypatch: pytest.MonkeyPatch) -> None
     assert store.latest_x_post_id == "101"
 
 
-def test_video_is_attached(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_video_follows_post_as_separate_message(monkeypatch: pytest.MonkeyPatch) -> None:
     webhook = _patch(monkeypatch, posts=[_post("101", media=(_video(),))], video=b"mp4")
 
     x_posts.run(SETTINGS, FakeStore("100"))
 
-    [(embeds, attachments)] = webhook.messages
+    [(embeds, no_attachments), (video_embeds, attachments)] = webhook.messages
+    assert embeds[0]["url"] == POST_URL
+    assert "image" not in embeds[0]
+    assert no_attachments == []
+    assert video_embeds == []
     assert attachments == [
         discord.Attachment(filename="101.mp4", data=b"mp4", content_type="video/mp4")
     ]
-    assert "image" not in embeds[0]
 
 
 def test_video_without_fitting_variant_falls_back_to_preview(
@@ -218,34 +221,21 @@ def test_video_without_fitting_variant_falls_back_to_preview(
     assert embeds[0]["image"] == {"url": "https://pbs.twimg.com/v.jpg"}
 
 
-def test_too_large_attachment_falls_back_to_preview(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("status", [413, 500])
+def test_failed_video_send_is_replaced_by_link(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
     webhook = _patch(
         monkeypatch,
         posts=[_post("101", media=(_video(),))],
         video=b"mp4",
-        webhook=FakeWebhook(attachment_status=413),
+        webhook=FakeWebhook(attachment_status=status),
     )
     store = FakeStore("100")
 
     x_posts.run(SETTINGS, store)
 
-    [(embeds, attachments)] = webhook.messages
+    [_, (link_embeds, attachments)] = webhook.messages
+    assert link_embeds == [{"description": f"▶ [動画・GIF を X で見る]({POST_URL})"}]
     assert attachments == []
-    assert embeds[0]["image"] == {"url": "https://pbs.twimg.com/v.jpg"}
     assert store.latest_x_post_id == "101"
-
-
-def test_other_attachment_error_is_raised(monkeypatch: pytest.MonkeyPatch) -> None:
-    webhook = _patch(
-        monkeypatch,
-        posts=[_post("101", media=(_video(),))],
-        video=b"mp4",
-        webhook=FakeWebhook(attachment_status=500),
-    )
-    store = FakeStore("100")
-
-    with pytest.raises(requests.HTTPError):
-        x_posts.run(SETTINGS, store)
-
-    assert webhook.messages == []
-    assert store.latest_x_post_id == "100"

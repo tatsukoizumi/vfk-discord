@@ -17,11 +17,14 @@ _DESCRIPTION_MAX = 4096
 _VIDEO_TYPES = ("video", "animated_gif")
 # Discord の添付は 1 ファイル 20 MiB まで（サーバーのブーストで上がるが、既定に合わせる）
 _ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024
-_HTTP_PAYLOAD_TOO_LARGE = 413
 
 
 def _first_video(post: x.Post) -> x.Media | None:
     return next((m for m in post.media if m.type in _VIDEO_TYPES), None)
+
+
+def _video_link(url: str) -> str:
+    return f"▶ [動画・GIF を X で見る]({url})"
 
 
 def build_embeds(post: x.Post, *, video_attached: bool = False) -> list[dict[str, object]]:
@@ -40,7 +43,7 @@ def build_embeds(post: x.Post, *, video_attached: bool = False) -> list[dict[str
 
     description = post.text
     if has_unattached_video:
-        description = f"{description}\n\n▶ [動画・GIF を X で見る]({url})".strip()
+        description = f"{description}\n\n{_video_link(url)}".strip()
 
     embed: dict[str, object] = {
         "author": {"name": AUTHOR_NAME, "url": url, "icon_url": LOGO_URL},
@@ -48,8 +51,6 @@ def build_embeds(post: x.Post, *, video_attached: bool = False) -> list[dict[str
     }
     if description:
         embed["description"] = description[:_DESCRIPTION_MAX]
-    if post.created_at:
-        embed["timestamp"] = post.created_at
     if images:
         embed["image"] = {"url": images[0]}
     gallery: list[dict[str, object]] = [{"url": url, "image": {"url": i}} for i in images[1:]]
@@ -67,20 +68,13 @@ def _video_attachment(post: x.Post) -> discord.Attachment | None:
     return discord.Attachment(filename=f"{post.id}.mp4", data=data, content_type="video/mp4")
 
 
-def _send(webhook_url: str, post: x.Post) -> None:
-    attachment = _video_attachment(post)
-    if attachment is not None:
-        try:
-            discord.send_webhook_embeds(
-                webhook_url, build_embeds(post, video_attached=True), [attachment]
-            )
-            return
-        except requests.HTTPError as e:
-            # 上限超過で毎回失敗すると since_id が進まず、以降の投稿が止まる
-            if e.response is None or e.response.status_code != _HTTP_PAYLOAD_TOO_LARGE:
-                raise
-            logger.warning("attachment rejected as too large for post %s", post.id)
-    discord.send_webhook_embeds(webhook_url, build_embeds(post))
+def _send_video(webhook_url: str, post: x.Post, attachment: discord.Attachment) -> None:
+    try:
+        discord.send_webhook_embeds(webhook_url, [], [attachment])
+    except requests.RequestException:
+        logger.warning("failed to send video for post %s", post.id, exc_info=True)
+        url = x.post_url(USERNAME, post.id)
+        discord.send_webhook_embeds(webhook_url, [{"description": _video_link(url)}])
 
 
 def run(settings: Settings, store: Store) -> None:
@@ -103,5 +97,11 @@ def run(settings: Settings, store: Store) -> None:
     # 1 件ごとに保存し、送信に失敗したら次回はその投稿から再開する
     for post in posts:
         logger.info("sending post %s", post.id)
-        _send(settings.discord_webhook_url_x, post)
+        attachment = _video_attachment(post)
+        # Discord は同じメッセージ内の添付ファイルを embed より上に表示するので、動画は別に送る
+        embeds = build_embeds(post, video_attached=attachment is not None)
+        discord.send_webhook_embeds(settings.discord_webhook_url_x, embeds)
+        # 動画の送信より先に保存する。後だと、動画で失敗したときに次回も投稿が重ねて送られる
         store.set_latest_x_post_id(user_id, post.id)
+        if attachment is not None:
+            _send_video(settings.discord_webhook_url_x, post, attachment)

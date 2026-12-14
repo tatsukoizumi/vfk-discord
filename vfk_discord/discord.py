@@ -53,8 +53,12 @@ def send_webhook_embeds(
     embeds: list[dict[str, object]],
     attachments: Sequence[Attachment] = (),
 ) -> None:
+    # wait を付けないとメッセージの作成前に応答が返り、続けて送ると順序が入れ替わりうる
+    params = {"wait": "true"}
     if not attachments:
-        response = requests.post(webhook_url, json={"embeds": embeds}, timeout=_TIMEOUT)
+        response = requests.post(
+            webhook_url, params=params, json={"embeds": embeds}, timeout=_TIMEOUT
+        )
         response.raise_for_status()
         return
 
@@ -64,6 +68,7 @@ def send_webhook_embeds(
     }
     response = requests.post(
         webhook_url,
+        params=params,
         data={"payload_json": json.dumps(payload)},
         files={
             f"files[{i}]": (a.filename, a.data, a.content_type) for i, a in enumerate(attachments)
