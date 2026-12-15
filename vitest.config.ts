@@ -1,0 +1,25 @@
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig(async () => {
+  const migrations = await readD1Migrations("migrations");
+  return {
+    plugins: [
+      cloudflareTest({
+        wrangler: { configPath: "./wrangler.jsonc" },
+        miniflare: {
+          bindings: {
+            TEST_MIGRATIONS: migrations,
+            DISCORD_WEBHOOK_URL_MATCH: "https://discord.com/api/webhooks/1/match",
+            DISCORD_WEBHOOK_URL_TEAM: "https://discord.com/api/webhooks/1/team",
+            DISCORD_WEBHOOK_URL_OTHER: "https://discord.com/api/webhooks/1/other",
+            DISCORD_WEBHOOK_URL_X: "https://discord.com/api/webhooks/1/x",
+            DISCORD_BOT_TOKEN: "bot-token",
+            X_BEARER_TOKEN: "x-token",
+          },
+        },
+      }),
+    ],
+    test: { setupFiles: ["./test/apply-migrations.ts"], restoreMocks: true },
+  };
+});
