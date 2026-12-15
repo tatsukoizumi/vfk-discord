@@ -16,6 +16,8 @@ export default defineConfig(async () => {
             DISCORD_WEBHOOK_URL_X: "https://discord.com/api/webhooks/1/x",
             DISCORD_BOT_TOKEN: "bot-token",
             X_BEARER_TOKEN: "x-token",
+            X_USER_ID: "123",
+            DISCORD_MATCH_CHANNEL_ID: "456",
           },
         },
       }),

@@ -4,7 +4,8 @@ import { log } from "./log";
 import type { Store } from "./store";
 
 const TOP_URL = "https://www.ventforet.jp";
-const LOGO_URL = "https://cdn.www.ventforet.jp/system/images/club/95/original/27.png?1330092232";
+export const LOGO_URL =
+  "https://cdn.www.ventforet.jp/system/images/club/95/original/27.png?1330092232";
 const AUTHOR_NAME = "ヴァンフォーレ甲府公式";
 
 // カテゴリごとにチャンネルを分けたいので、チャンネルごとに Webhook を使い分ける
