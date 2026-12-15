@@ -41,11 +41,12 @@ pnpm check   # wrangler types --check、tsc、biome、vitest（workerd 上で実
 pnpm wrangler login
 pnpm wrangler d1 create vfk-discord   # 出力の database_id を wrangler.jsonc に書く
 pnpm wrangler d1 migrations apply vfk-discord --remote
-for name in DISCORD_WEBHOOK_URL_MATCH DISCORD_WEBHOOK_URL_TEAM DISCORD_WEBHOOK_URL_OTHER \
-    DISCORD_WEBHOOK_URL_X DISCORD_BOT_TOKEN X_BEARER_TOKEN; do
-    pnpm wrangler secret put "$name"
-done
+# 6つの secrets を NAME=value 形式で書いたファイルを渡して初回デプロイする
+pnpm wrangler deploy --secrets-file <path>
 ```
+
+`secrets.required` があるので、Worker がまだ無い状態の `wrangler deploy` は secrets 未設定で失敗し、`wrangler secret put` も Worker が無いと通らない。
+だから初回だけ `--secrets-file` で secrets ごとデプロイする。2回目以降の値の変更は `pnpm wrangler secret put <NAME>` で行う。
 
 `wrangler.jsonc` の `vars` に `X_USER_ID`（@vfk_official の user ID）と `DISCORD_MATCH_CHANNEL_ID` を書く。
 GitHub リポジトリの Secrets に `CLOUDFLARE_API_TOKEN`（Workers Scripts と D1 の編集権限）と `CLOUDFLARE_ACCOUNT_ID` を登録すると、
