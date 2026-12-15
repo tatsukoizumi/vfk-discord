@@ -19,14 +19,14 @@
     {
       "binding": "DB",
       "database_name": "vfk-discord",
-      // wrangler d1 create vfk-discord の出力で置き換える
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "af8cb06b-5319-482a-bc07-1cb3b0621d94",
       "migrations_dir": "migrations"
     }
   ],
   "vars": {
-    "X_USER_ID": "",
-    "DISCORD_MATCH_CHANNEL_ID": "",
+    "X_USER_ID": "2446984388",
+    // カットオーバーまではテスト用チャンネル。本番は 1144947565700317224
+    "DISCORD_MATCH_CHANNEL_ID": "1464811242404446283",
     "MATCH_CALENDAR_ICS_URL": "https://www.jleague.jp/api/club-calendar/kofu/"
   },
   "secrets": {
