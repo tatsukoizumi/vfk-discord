@@ -88,6 +88,16 @@ describe("runNews", () => {
     expect(await store.getCursor("news:MATCH")).toBe("20260902_02");
   });
 
+  it("sends a User-Agent to the news site", async () => {
+    await store.setCursor("news:MATCH", "20260902_02");
+    const requests = serve();
+
+    await runNews(env, store);
+
+    const index = requests.find((r) => r.url === INDEX_URL);
+    expect(index?.headers.get("User-Agent")).toMatch(/^vfk-discord/);
+  });
+
   it("builds the embed with author, link and thumbnail", async () => {
     await store.setCursor("news:MATCH", "20260902_01");
     const requests = serve();

@@ -1,4 +1,4 @@
-import { ensureOk, sendWebhookEmbeds } from "./discord";
+import { ensureOk, sendWebhookEmbeds, USER_AGENT } from "./discord";
 import { decodeEntities } from "./html";
 import { log } from "./log";
 import type { Store } from "./store";
@@ -76,7 +76,10 @@ export async function parseNewsHtml(html: string, indexUrl: string): Promise<New
 export async function runNews(env: Env, store: Store): Promise<void> {
   for (const category of CATEGORIES) {
     const indexUrl = `${TOP_URL}/news/${category.path}`;
-    const response = await ensureOk(await fetch(indexUrl));
+    // 公式サイトは User-Agent の無いリクエストを 403 で拒む。Workers の fetch は既定で付けない
+    const response = await ensureOk(
+      await fetch(indexUrl, { headers: { "User-Agent": USER_AGENT } }),
+    );
     const items = await parseNewsHtml(await response.text(), indexUrl);
 
     // 保存済みの最新 ID 以降（より新しいもの）だけを対象にする
