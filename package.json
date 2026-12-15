@@ -1,0 +1,24 @@
+{
+  "name": "vfk-discord",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "preinstall": "npx only-allow pnpm",
+    "typecheck": "wrangler types --strict-vars=false --check && tsc --noEmit",
+    "lint": "biome check",
+    "test": "vitest run",
+    "knip": "knip",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm knip",
+    "types": "wrangler types --strict-vars=false",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "knip": "^6.56.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vfk-discord",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-15",
+  "observability": { "enabled": true },
+  "triggers": {
+    // Cron Triggers は UTC で動く。src/index.ts の JOBS と同じ式にそろえる
+    "crons": [
+      // X 投稿: 毎分
+      "* * * * *",
+      // ニュース: JST 7:00〜23:30 の 30 分おき
+      "*/30 0-14,22-23 * * *",
+      // 試合日スレッド: JST 8:00
+      "0 23 * * *"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vfk-discord",
+      "database_id": "af8cb06b-5319-482a-bc07-1cb3b0621d94",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "X_USER_ID": "2446984388",
+    // カットオーバーまではテスト用チャンネル。本番は 1144947565700317224
+    "DISCORD_MATCH_CHANNEL_ID": "1464811242404446283",
+    "MATCH_CALENDAR_ICS_URL": "https://www.jleague.jp/api/club-calendar/kofu/"
+  },
+  "secrets": {
+    "required": [
+      "DISCORD_WEBHOOK_URL_MATCH",
+      "DISCORD_WEBHOOK_URL_TEAM",
+      "DISCORD_WEBHOOK_URL_OTHER",
+      "DISCORD_WEBHOOK_URL_X",
+      "DISCORD_BOT_TOKEN",
+      "X_BEARER_TOKEN"
+    ]
+  }
+}
