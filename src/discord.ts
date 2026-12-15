@@ -1,5 +1,5 @@
 const API_BASE = "https://discord.com/api/v10";
-const USER_AGENT = "vfk-discord (https://github.com/tatsukoizumi/vfk-discord, 1.0)";
+export const USER_AGENT = "vfk-discord (https://github.com/tatsukoizumi/vfk-discord, 1.0)";
 // テキストチャンネル内の公開スレッド
 const CHANNEL_TYPE_PUBLIC_THREAD = 11;
 // 3 日間投稿がなければ自動アーカイブ
@@ -24,7 +24,7 @@ export class HttpError extends Error {
   }
 }
 
-async function ensureOk(response: Response): Promise<Response> {
+export async function ensureOk(response: Response): Promise<Response> {
   if (!response.ok) {
     await response.body?.cancel();
     throw new HttpError(response.status, response.url);
