@@ -1,5 +1,9 @@
+import { jstDate } from "./ics";
 import { withLease } from "./lease";
 import { log } from "./log";
+import { runMatchThreads } from "./match-threads";
+import { runNews } from "./news";
+import { Store } from "./store";
 
 interface Job {
   name: string;
@@ -7,7 +11,13 @@ interface Job {
 }
 
 // キーは wrangler.jsonc の triggers.crons と同じ式にする
-export const JOBS: Record<string, Job> = {};
+export const JOBS: Record<string, Job> = {
+  "*/30 0-14,22-23 * * *": { name: "news", run: (env) => runNews(env, new Store(env.DB)) },
+  "0 23 * * *": {
+    name: "match-threads",
+    run: (env, scheduledTime) => runMatchThreads(env, new Store(env.DB), jstDate(scheduledTime)),
+  },
+};
 
 export default {
   async scheduled(controller, env) {
