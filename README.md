@@ -8,7 +8,66 @@
 | 試合日スレッド作成 | `create_match_threads` | 公式戦当日の朝にテキストチャンネルへ `9/5 山形` 形式のスレッドを作成し、初回メッセージ（大会/節・対戦カード・キックオフ・会場）を投稿 |
 | X 投稿通知 | `notify_x_posts` | 公式 X アカウント（[@vfk_official](https://x.com/vfk_official)）の新しい投稿を本文・画像付きの embed にして Webhook で送る（返信・リポストは除外、引用は送る） |
 
-## 開発
+Cloudflare Workers（TypeScript）への移行中。並行稼働と切り替えが終わるまでは Python 版が本番で、下の「Cloudflare Workers 版」の節が移行先の手順になる。
+
+## Cloudflare Workers 版
+
+3つのジョブを1つの Worker（`src/`）の Cron Triggers で動かし、状態を D1 に置く。実行時の依存は無い。
+Cron は UTC で動くので、JST の時刻を換算して `wrangler.jsonc` の `triggers.crons` と `src/index.ts` の `JOBS` に同じ式を書く。
+
+| ジョブ | Cron（UTC） | JST |
+|---|---|---|
+| X 投稿通知 | `* * * * *` | 毎分 |
+| ニュース通知 | `*/30 0-14,22-23 * * *` | 7:00〜23:30 の30分おき |
+| 試合日スレッド作成 | `0 23 * * *` | 毎日 8:00（対象日は JST の当日） |
+
+実行が重ならないよう、各ジョブは D1 の `leases` 表でリース（TTL 10分）を取ってから動く。取れなければその回は何もしない。
+X 投稿通知は、開始から8分を過ぎたら残りの投稿を次の実行に回す。
+
+### 開発
+
+Node.js 24（`mise.toml`）と pnpm を使う。
+
+```sh
+pnpm install
+pnpm check   # wrangler types --check、tsc、biome、vitest（workerd 上で実行）、knip
+```
+
+`wrangler.jsonc` を変えたら `pnpm types` で `worker-configuration.d.ts` を作り直す。
+
+### 初回セットアップ
+
+```sh
+pnpm wrangler login
+pnpm wrangler d1 create vfk-discord   # 出力の database_id を wrangler.jsonc に書く
+pnpm wrangler d1 migrations apply vfk-discord --remote
+for name in DISCORD_WEBHOOK_URL_MATCH DISCORD_WEBHOOK_URL_TEAM DISCORD_WEBHOOK_URL_OTHER \
+    DISCORD_WEBHOOK_URL_X DISCORD_BOT_TOKEN X_BEARER_TOKEN; do
+    pnpm wrangler secret put "$name"
+done
+```
+
+`wrangler.jsonc` の `vars` に `X_USER_ID`（@vfk_official の user ID）と `DISCORD_MATCH_CHANNEL_ID` を書く。
+GitHub リポジトリの Secrets に `CLOUDFLARE_API_TOKEN`（Workers Scripts と D1 の編集権限）と `CLOUDFLARE_ACCOUNT_ID` を登録すると、
+`main` への push で [.github/workflows/deploy-worker.yml](.github/workflows/deploy-worker.yml) がマイグレーションの適用とデプロイを行う。
+
+X 投稿通知のカーソルが空だと、初回の実行は最新の投稿 ID を記録するだけで送らない。
+ニュース通知のカーソルが空だと一覧の全件を送るので、切り替え時は Python 版の Firestore の値を D1 の `cursors` 表に写す
+（`news:MATCH` / `news:TEAM` / `news:OTHER` / `x:<X_USER_ID>`）。
+
+### 動作確認
+
+試合日スレッドは、ローカルで過去の日付を指定して動かせる（`.dev.vars` に secrets を書き、検証用チャンネルに向ける）:
+
+```sh
+pnpm wrangler dev --test-scheduled
+# time は UTC の epoch 秒。2026-09-04T23:00Z は JST の 9/5 8:00
+curl "http://localhost:8787/cdn-cgi/handler/scheduled?cron=0+23+*+*+*&time=$(date -j -u -f %Y-%m-%dT%H:%M 2026-09-04T23:00 +%s)"
+```
+
+ログは Cloudflare ダッシュボードの Workers Logs で見る。
+
+## 開発（Python 版）
 
 [uv](https://docs.astral.sh/uv/) と Python 3.13（`mise.toml`）で管理する。
 
