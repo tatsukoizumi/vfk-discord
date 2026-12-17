@@ -10,6 +10,7 @@ const ACCOUNT: Account = {
   username: "vfk_official",
   name: "ヴァンフォーレ甲府",
   iconUrl: LOGO_URL,
+  userId: "123",
   webhook: "DISCORD_WEBHOOK_URL_X",
 };
 const POST_URL = "https://x.com/vfk_official/status/101";
@@ -256,18 +257,19 @@ describe("parseAccounts", () => {
   it("keeps the optional fields that are set", () => {
     expect(
       parseAccounts([
-        { username: "vfk_official", userId: "1", webhook: "W" },
-        { username: "HINCHADA_KOFU", webhook: "W2" },
+        { username: "vfk_official", userId: "1", name: "甲府", webhook: "W" },
+        { username: "HINCHADA_KOFU", userId: "2", webhook: "W2" },
       ]),
     ).toEqual([
-      { username: "vfk_official", userId: "1", webhook: "W" },
-      { username: "HINCHADA_KOFU", webhook: "W2" },
+      { username: "vfk_official", userId: "1", name: "甲府", webhook: "W" },
+      { username: "HINCHADA_KOFU", userId: "2", webhook: "W2" },
     ]);
   });
 
   it.each([
     ["not an array", {}],
-    ["a missing webhook", [{ username: "a" }]],
+    ["a missing webhook", [{ username: "a", userId: "1" }]],
+    ["a missing userId", [{ username: "a", webhook: "W" }]],
     ["a non-string field", [{ username: "a", webhook: "W", userId: 1 }]],
   ])("rejects %s", (_, value) => {
     expect(() => parseAccounts(value)).toThrow(TypeError);
@@ -276,7 +278,7 @@ describe("parseAccounts", () => {
 
 describe("buildEmbeds for an account without name and icon", () => {
   it("shows only the handle", () => {
-    const [embed] = buildEmbeds({ username: "HINCHADA_KOFU", webhook: "W" }, post());
+    const [embed] = buildEmbeds({ username: "HINCHADA_KOFU", userId: "2", webhook: "W" }, post());
     expect(embed?.author).toEqual({
       name: "@HINCHADA_KOFU",
       url: "https://x.com/HINCHADA_KOFU/status/101",
@@ -289,7 +291,7 @@ describe("runXPosts with several accounts", () => {
   const HINCHADA_WEBHOOK = "https://discord.com/api/webhooks/2/hinchada";
   const accounts = [
     { username: "vfk_official", userId: "123", webhook: "DISCORD_WEBHOOK_URL_X" },
-    { username: "HINCHADA_KOFU", webhook: "DISCORD_WEBHOOK_URL_X_HINCHADA" },
+    { username: "HINCHADA_KOFU", userId: "777", webhook: "DISCORD_WEBHOOK_URL_X_HINCHADA" },
   ];
   const withHinchada = {
     ...env,
@@ -306,16 +308,10 @@ describe("runXPosts with several accounts", () => {
 
   /** user ID ごとの新着を返し、webhook の URL ごとに送った投稿 ID を記録する。 */
   function serveUsers(postsByUser: Record<string, Post[]>, failWebhook?: string) {
-    const lookups: string[] = [];
     const sent: [string, string][] = [];
     stubFetch(async (request) => {
       const url = new URL(request.url);
       if (url.host === "api.x.com") {
-        const byName = /^\/2\/users\/by\/username\/(.+)$/.exec(url.pathname);
-        if (byName?.[1] !== undefined) {
-          lookups.push(byName[1]);
-          return json({ data: { id: "777", username: byName[1] } });
-        }
         const userId = url.pathname.split("/")[3] ?? "";
         return json(timeline(postsByUser[userId] ?? []));
       }
@@ -325,42 +321,39 @@ describe("runXPosts with several accounts", () => {
       sent.push([webhook, embeds[0]?.url.split("/").at(-1) ?? ""]);
       return json({ id: "m" });
     });
-    return { lookups, sent };
+    return sent;
   }
 
   it("skips an account whose webhook secret is not set", async () => {
     await store.setCursor("x:123", "100");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { lookups, sent } = serveUsers({ "123": [post("101")] });
+    const sent = serveUsers({ "123": [post("101")], "777": [post("501")] });
 
     await runXPosts({ ...env, X_ACCOUNTS: accounts }, store);
 
     expect(sent).toEqual([[env.DISCORD_WEBHOOK_URL_X, "101"]]);
-    expect(lookups).toEqual([]);
+    expect(await store.getCursor("x:777")).toBeNull();
     expect(warn).toHaveBeenCalledWith(
       expect.objectContaining({ secret: "DISCORD_WEBHOOK_URL_X_HINCHADA" }),
     );
   });
 
-  it("looks up a new account once and starts from its latest post", async () => {
+  it("starts a new account from its latest post without sending the past ones", async () => {
     await store.setCursor("x:123", "100");
     const first = serveUsers({ "777": [post("500")] });
     await runXPosts(withHinchada, store);
-    expect(first.lookups).toEqual(["HINCHADA_KOFU"]);
-    expect(first.sent).toEqual([]);
+    expect(first).toEqual([]);
     expect(await store.getCursor("x:777")).toBe("500");
 
-    const second = serveUsers({ "777": [post("501")] });
+    const sent = serveUsers({ "777": [post("501")] });
     await runXPosts(withHinchada, store);
-    expect(second.lookups).toEqual([]);
-    expect(second.sent).toEqual([[HINCHADA_WEBHOOK, "501"]]);
+    expect(sent).toEqual([[HINCHADA_WEBHOOK, "501"]]);
   });
 
   it("keeps notifying other accounts when one fails", async () => {
     await store.setCursor("x:123", "100");
-    await store.setCursor("x-user:HINCHADA_KOFU", "777");
     await store.setCursor("x:777", "500");
-    const { sent } = serveUsers(
+    const sent = serveUsers(
       { "123": [post("101")], "777": [post("501")] },
       env.DISCORD_WEBHOOK_URL_X,
     );

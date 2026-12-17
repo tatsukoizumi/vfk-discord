@@ -57,7 +57,7 @@ curl "http://localhost:8787/cdn-cgi/handler/scheduled?cron=0+23+*+*+*&time=$(dat
 
 | 変数 | 内容 |
 |---|---|
-| `X_ACCOUNTS` | X 投稿通知の対象。1件ごとに `username`・送り先 secret の名前 `webhook`（wrangler.jsonc の `secrets.required` にも足す）・任意で `userId`・`name`（投稿者名）・`iconUrl` |
+| `X_ACCOUNTS` | X 投稿通知の対象。1件ごとに `username`・`userId`・送り先 secret の名前 `webhook`（wrangler.jsonc の `secrets.required` にも足す）・任意で `name`（投稿者名）・`iconUrl` |
 | `DISCORD_MATCH_CHANNEL_ID` | 試合日スレッドを作るテキストチャンネル ID |
 | `MATCH_CALENDAR_ICS_URL` | 試合日程の ICS（`https://www.jleague.jp/api/club-calendar/kofu/`） |
 
@@ -99,7 +99,6 @@ pnpm wrangler deploy --secrets-file <path>
 ## 冪等性
 
 D1 の `cursors` 表に、ジョブごとの送信済みの最新 ID を置く（`news:MATCH` / `news:TEAM` / `news:OTHER` / `x:<user ID>`）。
-`X_ACCOUNTS` で `userId` を省いたアカウントは、初回にユーザー名から user ID を引き（User read として $0.01）、`x-user:<username>` に保存して以後は引かない。
 X 投稿通知のカーソルが空だと、初回の実行は最新の投稿 ID を記録するだけで送らない。アカウントを足したときも同じで、過去の投稿は流れない。
 しかしニュース通知のカーソルが空だと一覧の全件を送るので、作り直すときは先に最新の ID を入れておく。
 X 投稿通知は1件送るたびにカーソルを保存するので、送信に失敗したら次回はその投稿から再開する。
@@ -137,7 +136,7 @@ X API は従量課金で、課金はレスポンスで返ったリソースの�
 1. [X Developer Console](https://console.x.com) でアプリを作り、クレジットを購入する。
    請求設定で課金サイクルごとの支出上限（例: $10）を設定しておく（上限に達するとリクエストがブロックされる）
 2. アプリの Bearer Token を発行する
-3. user ID を調べる（1回だけ。User read として $0.01 かかる。省けば初回の実行で自動で引く）:
+3. user ID を調べる（1回だけ。User read として $0.01 かかる）:
 
    ```sh
    curl -s -H "Authorization: Bearer $X_BEARER_TOKEN" \

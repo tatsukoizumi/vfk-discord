@@ -5,7 +5,6 @@ import {
   downloadVideo,
   fetchLatestPostId,
   fetchPostsSince,
-  fetchUserId,
   type Media,
   type Post,
   postUrl,
@@ -14,8 +13,7 @@ import {
 /** wrangler.jsonc の X_ACCOUNTS の1件。 */
 export interface Account {
   username: string;
-  /** 省くと初回にユーザー名から引き、D1 に保存する */
-  userId?: string;
+  userId: string;
   /** embed の投稿者名。省くと `@username` だけを出す */
   name?: string;
   iconUrl?: string;
@@ -110,10 +108,13 @@ export function parseAccounts(value: unknown): Account[] {
     if (typeof item !== "object" || item === null) throw new TypeError("X_ACCOUNTS: bad entry");
     const raw = item as Record<string, unknown>;
     const username = optionalField(raw, "username");
+    const userId = optionalField(raw, "userId");
     const webhook = optionalField(raw, "webhook");
-    if (!username || !webhook) throw new TypeError("X_ACCOUNTS: username and webhook are required");
-    const account: Account = { username, webhook };
-    for (const key of ["userId", "name", "iconUrl"] as const) {
+    if (!username || !userId || !webhook) {
+      throw new TypeError("X_ACCOUNTS: username, userId and webhook are required");
+    }
+    const account: Account = { username, userId, webhook };
+    for (const key of ["name", "iconUrl"] as const) {
       const field = optionalField(raw, key);
       if (field !== undefined) account[key] = field;
     }
@@ -125,16 +126,6 @@ function webhookUrl(env: Env, name: string): string | null {
   // 送り先の secret はアカウントごとに名前を設定で決めるので、Env の型には現れない
   const value = (env as unknown as Record<string, unknown>)[name];
   return typeof value === "string" && value !== "" ? value : null;
-}
-
-async function resolveUserId(env: Env, store: Store, account: Account): Promise<string | null> {
-  if (account.userId !== undefined) return account.userId;
-  const key = `x-user:${account.username}`;
-  const saved = await store.getCursor(key);
-  if (saved) return saved;
-  const userId = await fetchUserId(env.X_BEARER_TOKEN, account.username);
-  if (userId !== null) await store.setCursor(key, userId);
-  return userId;
 }
 
 /** 戻り値は時間切れで打ち切ったか。 */
@@ -152,12 +143,7 @@ async function runAccount(
     });
     return false;
   }
-  const userId = await resolveUserId(env, store, account);
-  if (userId === null) {
-    log.warn("x user not found", { username: account.username });
-    return false;
-  }
-
+  const { userId } = account;
   const cursor = `x:${userId}`;
   const savedId = await store.getCursor(cursor);
 

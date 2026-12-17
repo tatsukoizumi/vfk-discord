@@ -25,7 +25,7 @@
     }
   ],
   "vars": {
-    // X 投稿通知の対象。webhook は送り先の secret の名前（secrets.required にも書く）。userId を省くと初回にユーザー名から引いて D1 に保存する
+    // X 投稿通知の対象。webhook は送り先の secret の名前（secrets.required にも書く）
     "X_ACCOUNTS": [
       {
         "username": "vfk_official",
@@ -34,7 +34,11 @@
         "iconUrl": "https://cdn.www.ventforet.jp/system/images/club/95/original/27.png?1330092232",
         "webhook": "DISCORD_WEBHOOK_URL_X"
       },
-      { "username": "HINCHADA_KOFU", "webhook": "DISCORD_WEBHOOK_URL_X_HINCHADA" }
+      {
+        "username": "HINCHADA_KOFU",
+        "userId": "1619477922",
+        "webhook": "DISCORD_WEBHOOK_URL_X_HINCHADA"
+      }
     ],
     "DISCORD_MATCH_CHANNEL_ID": "1144947565700317224",
     "MATCH_CALENDAR_ICS_URL": "https://www.jleague.jp/api/club-calendar/kofu/"
