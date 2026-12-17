@@ -6,7 +6,7 @@
 |---|---|
 | ニュース通知 | 公式サイトのニュース（試合・チーム・その他）を Webhook で通知 |
 | 試合日スレッド作成 | 公式戦当日の朝にテキストチャンネルへ `9/5 山形` 形式のスレッドを作成し、初回メッセージ（大会と節・対戦カード・キックオフ・会場）を投稿 |
-| X 投稿通知 | 公式 X アカウント（[@vfk_official](https://x.com/vfk_official)）の新しい投稿を本文・画像付きの embed にして Webhook で送る（返信・リポストは除外、引用は送る） |
+| X 投稿通知 | 公式 X アカウント（[@vfk_official](https://x.com/vfk_official)）と応援団（[@HINCHADA_KOFU](https://x.com/HINCHADA_KOFU)）の新しい投稿を本文・画像付きの embed にして、アカウントごとの Webhook で送る（返信・リポストは除外、引用は送る） |
 
 ## スケジュール
 
@@ -57,7 +57,7 @@ curl "http://localhost:8787/cdn-cgi/handler/scheduled?cron=0+23+*+*+*&time=$(dat
 
 | 変数 | 内容 |
 |---|---|
-| `X_USER_ID` | @vfk_official の user ID（数値） |
+| `X_ACCOUNTS` | X 投稿通知の対象。1件ごとに `username`・`userId`・送り先 secret の名前 `webhook`（wrangler.jsonc の `secrets.required` にも足す）・任意で `name`（投稿者名）・`iconUrl` |
 | `DISCORD_MATCH_CHANNEL_ID` | 試合日スレッドを作るテキストチャンネル ID |
 | `MATCH_CALENDAR_ICS_URL` | 試合日程の ICS（`https://www.jleague.jp/api/club-calendar/kofu/`） |
 
@@ -72,7 +72,8 @@ secrets（`pnpm wrangler secret put <NAME>`）:
 | `DISCORD_WEBHOOK_URL_MATCH` | 試合・イベントニュース用 Webhook URL |
 | `DISCORD_WEBHOOK_URL_TEAM` | チームニュース用 Webhook URL |
 | `DISCORD_WEBHOOK_URL_OTHER` | その他ニュース用 Webhook URL |
-| `DISCORD_WEBHOOK_URL_X` | X 投稿用 Webhook URL |
+| `DISCORD_WEBHOOK_URL_X` | X 投稿（@vfk_official）用 Webhook URL |
+| `DISCORD_WEBHOOK_URL_X_HINCHADA` | X 投稿（@HINCHADA_KOFU）用 Webhook URL |
 | `DISCORD_BOT_TOKEN` | 試合日スレッド用の Bot トークン |
 | `X_BEARER_TOKEN` | X API の Bearer Token |
 
@@ -97,8 +98,8 @@ pnpm wrangler deploy --secrets-file <path>
 
 ## 冪等性
 
-D1 の `cursors` 表に、ジョブごとの送信済みの最新 ID を置く（`news:MATCH` / `news:TEAM` / `news:OTHER` / `x:<X_USER_ID>`）。
-X 投稿通知のカーソルが空だと、初回の実行は最新の投稿 ID を記録するだけで送らない。
+D1 の `cursors` 表に、ジョブごとの送信済みの最新 ID を置く（`news:MATCH` / `news:TEAM` / `news:OTHER` / `x:<user ID>`）。
+X 投稿通知のカーソルが空だと、初回の実行は最新の投稿 ID を記録するだけで送らない。アカウントを足したときも同じで、過去の投稿は流れない。
 しかしニュース通知のカーソルが空だと一覧の全件を送るので、作り直すときは先に最新の ID を入れておく。
 X 投稿通知は1件送るたびにカーソルを保存するので、送信に失敗したら次回はその投稿から再開する。
 
@@ -128,7 +129,8 @@ J リーグ公式のクラブ別カレンダー（ICS）を取得する。
 X API は従量課金で、課金はレスポンスで返ったリソースの数だけかかる。他アカウントの投稿（Post read）は1件 $0.005、
 `expansions=attachments.media_keys` で取る画像・動画（Media）も別に1件 $0.005 かかる。
 新着0件のリクエストは課金されないので、ポーリング間隔を縮めても費用は変わらない（Developer Console で、2231回のリクエストに対して課金は返った Post 57件・Media 56件だけだった）。
-同じリソースは UTC の同じ日のうちなら再課金されない。運用実績は1日7投稿前後で、月 $2 程度になる。
+同じリソースは UTC の同じ日のうちなら再課金されない。@vfk_official の運用実績は1日7投稿前後で、月 $2 程度になる。
+アカウントごとに毎分1回リクエストするので、アカウントを足すとリクエスト数は増えるが、費用はそのアカウントの投稿数の分だけ増える。
 投稿者のユーザー情報は展開しない（User read は $0.01/件 かかるため、名前とアイコンは固定値を使う）。
 
 1. [X Developer Console](https://console.x.com) でアプリを作り、クレジットを購入する。
@@ -139,7 +141,7 @@ X API は従量課金で、課金はレスポンスで返ったリソースの�
    ```sh
    curl -s -H "Authorization: Bearer $X_BEARER_TOKEN" \
        https://api.x.com/2/users/by/username/vfk_official
-   # {"data":{"id":"<この値を X_USER_ID に使う>", ...}}
+   # {"data":{"id":"<この値を X_ACCOUNTS の userId に使う>", ...}}
    ```
 
 Discord への表示:
