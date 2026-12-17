@@ -5,7 +5,7 @@
 | ジョブ | 内容 |
 |---|---|
 | ニュース通知 | 公式サイトのニュース（試合・チーム・その他）を Webhook で通知 |
-| 試合日スレッド作成 | 公式戦当日の朝にテキストチャンネルへ `9/5 山形` 形式のスレッドを作成し、初回メッセージ（大会/節・対戦カード・キックオフ・会場）を投稿 |
+| 試合日スレッド作成 | 公式戦当日の朝にテキストチャンネルへ `9/5 山形` 形式のスレッドを作成し、初回メッセージ（大会と節・対戦カード・キックオフ・会場）を投稿 |
 | X 投稿通知 | 公式 X アカウント（[@vfk_official](https://x.com/vfk_official)）と応援団（[@HINCHADA_KOFU](https://x.com/HINCHADA_KOFU)）の新しい投稿を本文・画像付きの embed にして、アカウントごとの Webhook で送る（返信・リポストは除外、引用は送る） |
 
 ## スケジュール
@@ -60,6 +60,10 @@ curl "http://localhost:8787/cdn-cgi/handler/scheduled?cron=0+23+*+*+*&time=$(dat
 | `X_ACCOUNTS` | X 投稿通知の対象。1件ごとに `username`・送り先 secret の名前 `webhook`・任意で `userId`・`name`（投稿者名）・`iconUrl` |
 | `DISCORD_MATCH_CHANNEL_ID` | 試合日スレッドを作るテキストチャンネル ID |
 | `MATCH_CALENDAR_ICS_URL` | 試合日程の ICS（`https://www.jleague.jp/api/club-calendar/kofu/`） |
+
+試合日スレッドは、試合の有無・対戦相手・キックオフを ICS で決める。
+ICS には節が無く会場も略称（`ハワスタ`）なので、クラブ公式の日程ページ（`https://www.ventforet.jp/games`）から大会と節・スタジアム名を補う。
+日程ページを取れない、または同じ日付と対戦相手の試合が無いときは warn ログを出し、ICS の情報だけで投稿する（1行目は `J2` だけ、会場は略称）。
 
 secrets（`pnpm wrangler secret put <NAME>`）:
 

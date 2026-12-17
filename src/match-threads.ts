@@ -1,7 +1,8 @@
 import { createThread, postMessage } from "./discord";
 import { eventsOn, fetchCalendar } from "./ics";
 import { log } from "./log";
-import { openingMessage, parseEvent, threadTitle } from "./match";
+import { type Match, openingMessage, parseEvent, threadTitle } from "./match";
+import { fetchSchedule, findEntry, type ScheduleEntry } from "./schedule";
 import type { Store } from "./store";
 
 export async function runMatchThreads(env: Env, store: Store, targetDate: string): Promise<void> {
@@ -11,6 +12,7 @@ export async function runMatchThreads(env: Env, store: Store, targetDate: string
     return;
   }
   log.info("events found", { date: targetDate, count: events.length });
+  const schedule = await loadSchedule();
 
   for (const event of events) {
     const match = parseEvent(event);
@@ -32,8 +34,34 @@ export async function runMatchThreads(env: Env, store: Store, targetDate: string
       env.DISCORD_MATCH_CHANNEL_ID,
       threadTitle(match),
     );
-    await postMessage(env.DISCORD_BOT_TOKEN, threadId, openingMessage(match));
+    await postMessage(
+      env.DISCORD_BOT_TOKEN,
+      threadId,
+      openingMessage(withSchedule(match, schedule)),
+    );
     await store.markMatchThread(key, threadId);
     log.info("created thread", { threadId, key });
   }
+}
+
+/** 日程ページは本文を補うだけなので、取れなくてもスレッドは作る。 */
+async function loadSchedule(): Promise<ScheduleEntry[]> {
+  try {
+    return await fetchSchedule();
+  } catch (error) {
+    log.warn("could not load schedule", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return [];
+  }
+}
+
+function withSchedule(match: Match, schedule: ScheduleEntry[]): Match {
+  const entry = findEntry(schedule, match.date, match.opponent);
+  if (entry === undefined) {
+    // 日程ページの構造が変わった可能性があるので気づけるように warn にする
+    log.warn("no schedule entry for match", { date: match.date, opponent: match.opponent });
+    return match;
+  }
+  return { ...match, round: entry.round, venue: entry.venue ?? match.venue };
 }

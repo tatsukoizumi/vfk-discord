@@ -16,6 +16,8 @@ export interface Match {
   /** HH:MM。終日イベント（キックオフ未定）は null */
   kickoff: string | null;
   competition: string;
+  /** 大会と節（`J2 第11節`）。ICS には無く、クラブ公式の日程ページで補う */
+  round: string | null;
   home: string;
   away: string;
   opponent: string;
@@ -37,6 +39,7 @@ export function parseEvent(event: CalendarEvent): Match | null {
     date: event.date,
     kickoff: event.time,
     competition,
+    round: null,
     home,
     away,
     opponent,
@@ -54,7 +57,7 @@ export function threadTitle(match: Match): string {
 
 export function openingMessage(match: Match): string {
   const lines = [
-    COMPETITION_NAMES[match.competition] ?? match.competition,
+    match.round ?? COMPETITION_NAMES[match.competition] ?? match.competition,
     `${match.home} vs ${match.away}`,
     `キックオフ: ${match.kickoff ?? "未定"}`,
   ];
