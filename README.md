@@ -57,7 +57,7 @@ curl "http://localhost:8787/cdn-cgi/handler/scheduled?cron=0+23+*+*+*&time=$(dat
 
 | 変数 | 内容 |
 |---|---|
-| `X_ACCOUNTS` | X 投稿通知の対象。1件ごとに `username`・送り先 secret の名前 `webhook`・任意で `userId`・`name`（投稿者名）・`iconUrl` |
+| `X_ACCOUNTS` | X 投稿通知の対象。1件ごとに `username`・送り先 secret の名前 `webhook`（wrangler.jsonc の `secrets.required` にも足す）・任意で `userId`・`name`（投稿者名）・`iconUrl` |
 | `DISCORD_MATCH_CHANNEL_ID` | 試合日スレッドを作るテキストチャンネル ID |
 | `MATCH_CALENDAR_ICS_URL` | 試合日程の ICS（`https://www.jleague.jp/api/club-calendar/kofu/`） |
 
@@ -73,7 +73,7 @@ secrets（`pnpm wrangler secret put <NAME>`）:
 | `DISCORD_WEBHOOK_URL_TEAM` | チームニュース用 Webhook URL |
 | `DISCORD_WEBHOOK_URL_OTHER` | その他ニュース用 Webhook URL |
 | `DISCORD_WEBHOOK_URL_X` | X 投稿（@vfk_official）用 Webhook URL |
-| `DISCORD_WEBHOOK_URL_X_HINCHADA` | X 投稿（@HINCHADA_KOFU）用 Webhook URL。未投入のあいだ、このアカウントは warn ログを出して飛ばす |
+| `DISCORD_WEBHOOK_URL_X_HINCHADA` | X 投稿（@HINCHADA_KOFU）用 Webhook URL |
 | `DISCORD_BOT_TOKEN` | 試合日スレッド用の Bot トークン |
 | `X_BEARER_TOKEN` | X API の Bearer Token |
 

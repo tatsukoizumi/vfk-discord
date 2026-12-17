@@ -25,7 +25,7 @@
     }
   ],
   "vars": {
-    // X 投稿通知の対象。webhook は送り先の secret の名前で、未投入のアカウントは飛ばす。userId を省くと初回にユーザー名から引いて D1 に保存する
+    // X 投稿通知の対象。webhook は送り先の secret の名前（secrets.required にも書く）。userId を省くと初回にユーザー名から引いて D1 に保存する
     "X_ACCOUNTS": [
       {
         "username": "vfk_official",
@@ -45,6 +45,7 @@
       "DISCORD_WEBHOOK_URL_TEAM",
       "DISCORD_WEBHOOK_URL_OTHER",
       "DISCORD_WEBHOOK_URL_X",
+      "DISCORD_WEBHOOK_URL_X_HINCHADA",
       "DISCORD_BOT_TOKEN",
       "X_BEARER_TOKEN"
     ]
