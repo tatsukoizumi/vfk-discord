@@ -132,6 +132,17 @@ async function getPage(
   return response.json();
 }
 
+/** ユーザー名から user ID を引く。存在しなければ null。User read として1回 $0.01 かかる。 */
+export async function fetchUserId(bearerToken: string, username: string): Promise<string | null> {
+  const url = `${API_BASE}/users/by/username/${encodeURIComponent(username)}`;
+  const response = await ensureOk(
+    await fetch(url, { headers: { Authorization: `Bearer ${bearerToken}` } }),
+  );
+  // 存在しないユーザーは 200 で data の無い（errors だけの）レスポンスになる
+  const root = asObject(await response.json());
+  return optionalString(asObject(root.data ?? {}).id);
+}
+
 export async function fetchLatestPostId(
   bearerToken: string,
   userId: string,

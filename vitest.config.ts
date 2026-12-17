@@ -16,7 +16,16 @@ export default defineConfig(async () => {
             DISCORD_WEBHOOK_URL_X: "https://discord.com/api/webhooks/1/x",
             DISCORD_BOT_TOKEN: "bot-token",
             X_BEARER_TOKEN: "x-token",
-            X_USER_ID: "123",
+            X_ACCOUNTS: [
+              {
+                username: "vfk_official",
+                userId: "123",
+                name: "ヴァンフォーレ甲府",
+                iconUrl:
+                  "https://cdn.www.ventforet.jp/system/images/club/95/original/27.png?1330092232",
+                webhook: "DISCORD_WEBHOOK_URL_X",
+              },
+            ],
             DISCORD_MATCH_CHANNEL_ID: "456",
           },
         },
