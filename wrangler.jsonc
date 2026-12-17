@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vfk-discord",
+  "account_id": "376b293c16d41d2183a8c2e32d41a1e4",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-15",
   "observability": { "enabled": true },
