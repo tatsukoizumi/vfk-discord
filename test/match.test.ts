@@ -23,6 +23,7 @@ describe("parseEvent", () => {
       date: "2026-10-31",
       kickoff: "14:05",
       competition: "J2",
+      round: null,
       home: "今治",
       away: "甲府",
       opponent: "今治",
@@ -88,6 +89,18 @@ describe("openingMessage", () => {
     expect(openingMessage(parse("[Ｊ２]:[A]VS今治 [キックオフ時間]14:05", "アシさと"))).toBe(
       "J2\n今治 vs 甲府\nキックオフ: 14:05\n会場: アシさと",
     );
+  });
+
+  it("prefers the round from the club schedule", () => {
+    const match = parse(
+      "[Ｊ２]:[A]VSいわき [キックオフ時間]13:00",
+      "ハワスタ",
+      "2026-10-18",
+      "13:00",
+    );
+    expect(
+      openingMessage({ ...match, round: "J2 第11節", venue: "ハワイアンズスタジアムいわき" }),
+    ).toBe("J2 第11節\nいわき vs 甲府\nキックオフ: 13:00\n会場: ハワイアンズスタジアムいわき");
   });
 
   it("spells out the Levain Cup", () => {
