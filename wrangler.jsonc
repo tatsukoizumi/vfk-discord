@@ -25,8 +25,7 @@
   ],
   "vars": {
     "X_USER_ID": "2446984388",
-    // カットオーバーまではテスト用チャンネル。本番は 1144947565700317224
-    "DISCORD_MATCH_CHANNEL_ID": "1464811242404446283",
+    "DISCORD_MATCH_CHANNEL_ID": "1144947565700317224",
     "MATCH_CALENDAR_ICS_URL": "https://www.jleague.jp/api/club-calendar/kofu/"
   },
   "secrets": {
